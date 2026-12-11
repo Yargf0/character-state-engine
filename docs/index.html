@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Character State Engine — Browser Demo</title>
+  <link rel="icon" href="data:,">
+  <script defer src="./demo-bundle.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0f1117;
+      --surface: #171b24;
+      --border: #272e3f;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #ef4444;
+      --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    .wrap { max-width: 76rem; margin-inline: auto; padding: 2rem clamp(1rem, 3vw, 2.5rem); }
+    header { margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+    h1, h2, h3, h4, p, blockquote, ul, ol, dl, dd { margin: 0; }
+    h1 { font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 650; letter-spacing: -.025em; }
+    h2 { font-size: 1.125rem; }
+    h3 { font-size: 1rem; }
+    h4, dt, footer, .caption { color: var(--muted); font-size: .875rem; }
+    h4 { font-weight: 600; }
+    header p { margin-top: .25rem; }
+    main { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1rem; align-items: start; }
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      background: var(--surface);
+      padding: clamp(1rem, 2vw, 1.5rem);
+    }
+    .panel > * + * { margin-top: 1rem; }
+    .inset {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      background: var(--background);
+      padding: .8rem 1rem;
+    }
+    #scene-turn { border-inline-start: .2rem solid var(--amber); }
+    fieldset { display: grid; gap: .45rem; min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+    button, textarea { font: inherit; }
+    button {
+      min-height: 2.55rem;
+      border: 1px solid var(--border);
+      border-radius: .375rem;
+      background: var(--background);
+      color: var(--text);
+      padding: .4rem .8rem;
+      text-align: start;
+      cursor: pointer;
+    }
+    button:hover:enabled { border-color: var(--amber); }
+    button:disabled { color: var(--muted); cursor: default; }
+    .primary:enabled { border-color: var(--amber); background: var(--amber); color: var(--background); font-weight: 650; }
+    .primary:hover:enabled { background: #fbbf24; }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+    #reset { justify-self: start; margin-top: .2rem; }
+    form, .history { border-top: 1px solid var(--border); padding-top: 1rem; }
+    label { display: block; font-weight: 650; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 5.5rem;
+      margin: .45rem 0 .65rem;
+      border: 1px solid var(--border);
+      border-radius: .375rem;
+      background: var(--background);
+      color: var(--text);
+      padding: .65rem .8rem;
+      resize: vertical;
+    }
+    #error { color: #fca5a5; }
+    #error:empty { display: none; }
+    #event-log, #guard-output { list-style: none; padding: 0; }
+    #event-log { max-height: 13rem; overflow: auto; margin-top: .4rem; }
+    #event-log li {
+      display: grid;
+      grid-template-columns: 3.8rem 1fr;
+      gap: .65rem;
+      border-top: 1px solid var(--border);
+      padding: .45rem 0;
+      font-size: .875rem;
+    }
+    #event-log span { color: var(--muted); font-family: var(--mono); }
+    .stats, .knowledge { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+    dd { font: 650 1.5rem/1.35 var(--mono); }
+    .state-list { list-style: none; padding: 0; margin-top: .2rem; overflow-wrap: anywhere; }
+    .knowledge { margin-top: .45rem; }
+    .knowledge h4 { margin-top: .55rem; }
+    .empty { color: var(--muted); }
+    .result { border-top: 1px solid var(--border); padding-top: .85rem; }
+    #checked-draft { margin: .35rem 0 .5rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+    #guard-output li { border-inline-start: .2rem solid var(--rose); margin-top: .4rem; padding-inline-start: .6rem; }
+    #guard-output .clear { border-color: var(--emerald); color: var(--emerald); }
+    #guard-output code { color: #fca5a5; font: 600 .875rem var(--mono); overflow-wrap: anywhere; }
+    #guard-output p { font-size: .875rem; }
+    footer { margin-top: 1.25rem; }
+    a { color: var(--muted); text-underline-offset: .2em; }
+    a:hover { color: var(--text); }
+
+    @media (max-width: 48rem) {
+      main { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 24rem) {
+      .knowledge { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Character State Engine</h1>
+      <p class="caption">Browser demo · Gatehouse scene</p>
+    </header>
+
+    <main>
+      <section class="panel" aria-labelledby="scene-heading">
+        <h2 id="scene-heading">Guard and Visitor</h2>
+        <blockquote class="inset" id="scene-turn"></blockquote>
+        <fieldset id="steps" aria-label="Scene steps" disabled>
+          <button type="button" class="primary" id="commit">Commit turn: Guard gives brass key</button>
+          <button type="button" id="check-secret">Check leaked-secret draft</button>
+          <button type="button" id="rollback">Edit turn &amp; rollbackTo()</button>
+          <button type="button" id="check-key">Check key draft after rollback</button>
+          <button type="button" id="reset">Reset</button>
+        </fieldset>
+        <form id="draft-form">
+          <label for="draft">Visitor draft</label>
+          <textarea id="draft" rows="3" required></textarea>
+          <button type="submit" id="check-draft" disabled>Check draft</button>
+        </form>
+        <p id="error" role="alert"></p>
+        <section class="history" aria-labelledby="log-heading">
+          <h3 id="log-heading">Event log</h3>
+          <ol id="event-log" role="log" aria-labelledby="log-heading"></ol>
+        </section>
+      </section>
+
+      <section class="panel" aria-labelledby="inspector-heading">
+        <h2 id="inspector-heading">Live engine state</h2>
+        <dl class="stats">
+          <div class="inset">
+            <dt>Revision</dt>
+            <dd id="revision"></dd>
+          </div>
+          <div class="inset">
+            <dt>Trust</dt>
+            <dd id="trust"></dd>
+          </div>
+        </dl>
+        <div class="stats">
+          <section class="inset">
+            <h3>Inventory</h3>
+            <ul class="state-list" id="inventory"></ul>
+          </section>
+          <section class="inset">
+            <h3>Memories</h3>
+            <ul class="state-list" id="memories"></ul>
+          </section>
+        </div>
+        <section aria-labelledby="knowledge-heading">
+          <h3 id="knowledge-heading">Per-NPC knowledge</h3>
+          <div class="knowledge">
+            <section class="inset">
+              <h4>Guard</h4>
+              <h4>Known facts</h4>
+              <ul class="state-list" id="guard-facts"></ul>
+              <h4>Rumors</h4>
+              <ul class="state-list" id="guard-rumors"></ul>
+              <h4>False beliefs</h4>
+              <ul class="state-list" id="guard-false-beliefs"></ul>
+            </section>
+            <section class="inset">
+              <h4>Visitor</h4>
+              <h4>Known facts</h4>
+              <ul class="state-list" id="visitor-facts"></ul>
+              <h4>Rumors</h4>
+              <ul class="state-list" id="visitor-rumors"></ul>
+              <h4>False beliefs</h4>
+              <ul class="state-list" id="visitor-false-beliefs"></ul>
+            </section>
+          </div>
+        </section>
+        <section class="result" aria-labelledby="guard-heading">
+          <h3 id="guard-heading">Continuity guard</h3>
+          <div role="status">
+            <p class="caption" id="checked-revision"></p>
+            <blockquote id="checked-draft"></blockquote>
+            <ul id="guard-output"></ul>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer><a href="https://github.com/Yargf0/character-state-engine">Repository on GitHub</a></footer>
+  </div>
+</body>
+</html>
